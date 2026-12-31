@@ -15,7 +15,9 @@ public class GameManager : MonoBehaviour {
 
     int level = -1, selected, zoneCursor, hints, firstScore;
     Transform packet, ramMark, diskMark;
-    bool moving;
+    bool moving, narrated;
+    Text caption;
+    AudioSource voice;
     int[] placed;                       // -1: tepsi, 0-4: yuva
     bool support = true, powerCut, lost, asking, dragging;
     string ramText, diskText, prediction;
@@ -32,6 +34,15 @@ public class GameManager : MonoBehaviour {
         packet = DataCube("VERİ", Color.yellow, 0);
         ramMark = DataCube("RAM'DE", Color.yellow, 2);
         diskMark = DataCube("KAYITLI", Color.green, 3);
+        // Altyazı: alt yazı satırının bir kopyası. Ses: Assets/Resources/ram_ssd dosyası.
+        caption = Instantiate(feedback, feedback.transform.parent);
+        caption.rectTransform.anchoredPosition = new Vector2(0, -170);
+        caption.verticalOverflow = VerticalWrapMode.Overflow; caption.color = Color.yellow;
+        caption.text = "SES: Elektrik gidince RAM boşalır. RAM çalışma masan gibidir, masadakiler geçicidir. SSD ise çekmecen gibidir, elektrik olmasa da dosyanı saklar. Yazın kaybolmasın diye kaydet.";
+        HideCaption();
+        voice = gameObject.AddComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.clip = Resources.Load<AudioClip>("ram_ssd");
         Show(false);
         var guesses = new[] { "Yazı kaybolur", "Yazı bilgisayarda kalır", "Emin değilim" };
         header.verticalOverflow = VerticalWrapMode.Overflow;
@@ -67,6 +78,7 @@ public class GameManager : MonoBehaviour {
 
     void LoadLevel(int n) {
         level = n; hints = 0; firstScore = -1; powerCut = lost = false; ramText = diskText = null;
+        CancelInvoke(); HideCaption(); voice.Stop(); narrated = false;
         if (L.kind == LevelKind.Final) support = false;
         Show(true);
         save.gameObject.SetActive(L.kind == LevelKind.Save);
@@ -180,11 +192,21 @@ public class GameManager : MonoBehaviour {
         else if (!Correct(ssd)) feedback.text = "YANLIŞ: " + content.parts[ssd].missing;
         else { diskText = ramText; feedback.text = "DOĞRU: Yazı SSD'ye kaydedildi."; Animate(null, true, 2, 3); }
     }
+    // İlk elektrik kesintisinde anlatım; ses dosyası yoksa da altyazı görünür.
+    void Narrate() {
+        if (narrated) return;
+        narrated = true; caption.gameObject.SetActive(true);
+        if (voice.clip != null) voice.Play();
+        Invoke(nameof(HideCaption), voice.clip != null ? voice.clip.length + 2 : 15);
+    }
+    void HideCaption() => caption.gameObject.SetActive(false);
+
     void Power() {
         StopFlow();
         if (diskText == null && ramText != null) lost = true;
         ramText = null; powerCut = diskText != null;
         feedback.text = "Elektrik gitti ve geldi. RAM boşaldı. " + (diskText != null ? "SSD'deki dosya duruyor." : "Kaydedilmeyen yazı kayboldu!") + $" İlk tahminin: {prediction}.";
+        Narrate();
     }
     void Open() {
         if (diskText == null) { feedback.text = "YANLIŞ: SSD'de kayıtlı dosya yok."; return; }
