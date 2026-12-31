@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aabc70030d2789741bf10c5ff53cd5dd, type: 3}
+  m_Name: GameContent
+  m_EditorClassIdentifier: Assembly-CSharp::GameContent
+  parts:
+  - name: Klavye
+    zone: 0
+    info: Bilgisayara veri girer.
+    missing: Veri girecek bir birim gerekiyor.
+  - name: "\u0130\u015Flemci"
+    zone: 1
+    info: "Komutlar\u0131 y\xFCr\xFCt\xFCr, veriyi i\u015Fler."
+    missing: "Veriyi i\u015Fleyecek birim eksik."
+  - name: RAM
+    zone: 2
+    info: "\xC7al\u0131\u015F\u0131rken kullan\u0131lan ge\xE7ici bellektir."
+    missing: "Program i\xE7in ge\xE7ici bellek gerekiyor."
+  - name: Ekran
+    zone: 4
+    info: "Sonucu g\xF6sterir."
+    missing: "Sonucu d\u0131\u015Far\u0131 verecek bir birim ekle."
+  - name: SSD
+    zone: 3
+    info: Veriyi elektrik yokken de saklar.
+    missing: "Kal\u0131c\u0131 saklama i\xE7in depolama gerekiyor."
+  - name: Fare
+    zone: 0
+    info: "\u0130mleci hareket ettirir, se\xE7im yapar."
+    missing: "Fareyi yerle\u015Ftir."
+  - name: "Hoparl\xF6r"
+    zone: 4
+    info: "Sesi d\u0131\u015Far\u0131 verir."
+    missing: "Hoparl\xF6r\xFC yerle\u015Ftir."
+  - name: "Yaz\u0131c\u0131"
+    zone: 4
+    info: "Belgeyi k\xE2\u011F\u0131da aktar\u0131r."
+    missing: "Yaz\u0131c\u0131y\u0131 yerle\u015Ftir."
+  - name: Barkod okuyucu
+    zone: 0
+    info: "\xDCr\xFCn kodunu okur."
+    missing: "\xDCr\xFCn kodunu okuyacak birim yok."
+  - name: "Tu\u015F tak\u0131m\u0131"
+    zone: 0
+    info: "Say\u0131 girmeye yarar."
+    missing: Adet girecek birim yok.
+  - name: "Fi\u015F yaz\u0131c\u0131s\u0131"
+    zone: 4
+    info: "Fi\u015Fi k\xE2\u011F\u0131da basar."
+    missing: "Fi\u015Fi basacak birim yok."
+  levels:
+  - title: "Yaz ve g\xF6r"
+    task: "Par\xE7alar\u0131 yerle\u015Ftir ve \xC7al\u0131\u015Ft\u0131r'a bas."
+    kind: 0
+    preplaced: 0
+    parts: 00000000010000000200000003000000i
+  - title: Kaydet ve sakla
+    task: "\xC7al\u0131\u015Ft\u0131r, elektri\u011Fi kes. Sonra yaz\u0131n\u0131 elektrik kesintisinden kurtar ve A\xE7."
+    kind: 1
+    preplaced: 4
+    parts: 0000000001000000020000000300000004000000i
+  - title: "Sistemi geni\u015Flet"
+    task: "Yeni par\xE7alar\u0131 yerle\u015Ftir."
+    kind: 0
+    preplaced: 5
+    parts: 0000000001000000020000000300000004000000050000000600000007000000i
+  - title: "Market kasas\u0131"
+    task: "Kasay\u0131 \xE7al\u0131\u015F\u0131r h\xE2le getir. \u0130pucu yok. Ba\u015Far\u0131: ilk denemede en az 6/7 do\u011Fru ve gerek\xE7e do\u011Fru."
+    kind: 2
+    preplaced: 0
+    parts: 0800000009000000010000000200000004000000030000000a000000i
