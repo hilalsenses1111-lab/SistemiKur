@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,6 +14,8 @@ public class GameManager : MonoBehaviour {
     public Button[] options;
 
     int level = -1, selected, zoneCursor, hints, firstScore;
+    Transform packet, ramMark, diskMark;
+    bool moving;
     int[] placed;                       // -1: tepsi, 0-4: yuva
     bool support = true, powerCut, lost, asking, dragging;
     string ramText, diskText, prediction;
@@ -26,6 +29,9 @@ public class GameManager : MonoBehaviour {
         for (int i = 0; i < options.Length; i++) { int k = i; Bind(options[i], () => Choose(k)); }
         for (int i = 0; i < zoneObjects.Length; i++) zoneObjects[i].GetComponentInChildren<Renderer>().material.color = new Color(.35f, .5f, .7f);
         foreach (var p in partObjects) p.GetComponentInChildren<Renderer>().material.color = new Color(.6f, .3f, .05f);
+        packet = DataCube("VERİ", Color.yellow, 0);
+        ramMark = DataCube("RAM'DE", Color.yellow, 2);
+        diskMark = DataCube("KAYITLI", Color.green, 3);
         Show(false);
         var guesses = new[] { "Yazı kaybolur", "Yazı bilgisayarda kalır", "Emin değilim" };
         header.verticalOverflow = VerticalWrapMode.Overflow;
@@ -53,6 +59,7 @@ public class GameManager : MonoBehaviour {
         onOption(i);
     }
     void Show(bool on) {
+        StopFlow();
         foreach (var b in new[] { run, save, power, open, hint, next }) b.gameObject.SetActive(on);
         foreach (var t in partObjects.Concat(zoneObjects)) t.gameObject.SetActive(on);
         foreach (var o in options) o.gameObject.SetActive(false);
@@ -114,21 +121,67 @@ public class GameManager : MonoBehaviour {
 
     void Run() {
         if (L.kind == LevelKind.Final && firstScore < 0) firstScore = L.parts.Count(Correct);
-        if (!SystemWorks()) return;
+        bool works = SystemWorks();
+        // Ana yol: Giriş → İşlemci → RAM → Çıkış. Veri ilk bozuk alanda durur.
+        int[] path = { 0, 1, 2, 4 };
+        int bad = System.Array.FindIndex(path, z => L.parts.Any(id => ((int)content.parts[id].zone == z) != (placed[id] == z)));
+        if (!works) {
+            // Ana yol sağlamsa sorun depolamadadır.
+            Animate(null, false, bad < 0 ? new[] { 0, 1, 2, 3 } : path.Take(bad + 1).ToArray());
+            return;
+        }
         ramText = "Ödevim";
         feedback.text = "DOĞRU: Sistem çalışıyor." + (L.kind == LevelKind.Save ? " Ekranda \"Ödevim\" yazıyor (RAM'de)." : "");
-        if (L.kind == LevelKind.Build) next.gameObject.SetActive(true);
-        if (L.kind == LevelKind.Final)
-            Ask("Elektrik gidip gelince kasadaki fiyat listesi neden duruyor?",
-                new[] { "RAM'de saklandığı için", "SSD'de kalıcı saklandığı için", "Ekranda gösterildiği için" }, Finish);
+        Animate(() => {
+            if (L.kind == LevelKind.Build) next.gameObject.SetActive(true);
+            if (L.kind == LevelKind.Final)
+                Ask("Elektrik gidip gelince kasadaki fiyat listesi neden duruyor?",
+                    new[] { "RAM'de saklandığı için", "SSD'de kalıcı saklandığı için", "Ekranda gösterildiği için" }, Finish);
+        }, true, path);
+    }
+
+    // Veri küpü: sahnedeki küp ve yazıyı kopyalar (Web derlemesinde güvenli).
+    Transform DataCube(string text, Color color, int zone) {
+        var root = new GameObject(text).transform;
+        var cube = Instantiate(zoneObjects[0].GetComponentInChildren<Renderer>().gameObject, root);
+        cube.transform.localPosition = Vector3.zero; cube.transform.localScale = Vector3.one * .5f;
+        cube.GetComponent<Renderer>().material.color = color;
+        var label = Instantiate(zoneObjects[0].GetComponentInChildren<TextMesh>(), root);
+        label.text = text; label.transform.localPosition = new Vector3(0, .6f, 0);
+        root.position = DataPoint(zone); root.gameObject.SetActive(false);
+        return root;
+    }
+    Vector3 DataPoint(int zone) => new Vector3(zoneObjects[zone].position.x, .7f, -.5f);
+
+    void Animate(System.Action then, bool ok, params int[] route) {
+        StopFlow(); StartCoroutine(Flow(then, ok, route));
+    }
+    void StopFlow() { StopAllCoroutines(); moving = false; packet.gameObject.SetActive(false); }
+
+    // Küp alandan alana atlar; sorun varsa o alanda kırmızı olup durur.
+    IEnumerator Flow(System.Action then, bool ok, int[] route) {
+        moving = true; packet.gameObject.SetActive(true);
+        var material = packet.GetComponentInChildren<Renderer>().material;
+        var label = packet.GetComponentInChildren<TextMesh>();
+        material.color = Color.yellow; label.text = "VERİ"; packet.position = DataPoint(route[0]);
+        for (int i = 1; i < route.Length; i++) {
+            for (float t = 0; t < 1; t += Time.deltaTime / .7f) {
+                packet.position = Vector3.Lerp(DataPoint(route[i - 1]), DataPoint(route[i]), t) + Vector3.up * Mathf.Sin(t * Mathf.PI);
+                yield return null;
+            }
+            packet.position = DataPoint(route[i]);
+        }
+        if (!ok) { material.color = Color.red; label.text = "TAKILDI"; }
+        moving = false; then?.Invoke();
     }
     void Save() {
         int ssd = L.parts.First(i => content.parts[i].zone == Zone.Depolama);
         if (ramText == null) feedback.text = "YANLIŞ: RAM'de kaydedilecek yazı yok. Önce Çalıştır.";
         else if (!Correct(ssd)) feedback.text = "YANLIŞ: " + content.parts[ssd].missing;
-        else { diskText = ramText; feedback.text = "DOĞRU: Yazı SSD'ye kaydedildi."; }
+        else { diskText = ramText; feedback.text = "DOĞRU: Yazı SSD'ye kaydedildi."; Animate(null, true, 2, 3); }
     }
     void Power() {
+        StopFlow();
         if (diskText == null && ramText != null) lost = true;
         ramText = null; powerCut = diskText != null;
         feedback.text = "Elektrik gitti ve geldi. RAM boşaldı. " + (diskText != null ? "SSD'deki dosya duruyor." : "Kaydedilmeyen yazı kayboldu!") + $" İlk tahminin: {prediction}.";
@@ -137,8 +190,8 @@ public class GameManager : MonoBehaviour {
         if (diskText == null) { feedback.text = "YANLIŞ: SSD'de kayıtlı dosya yok."; return; }
         if (!SystemWorks()) return;
         ramText = diskText; feedback.text = "DOĞRU: Dosya SSD'den RAM'e yüklendi ve ekranda görünüyor.";
-        if (powerCut) next.gameObject.SetActive(true);
-        else feedback.text += " Elektrik kesilse de kalır mı? Dene.";
+        if (!powerCut) feedback.text += " Elektrik kesilse de kalır mı? Dene.";
+        Animate(() => { if (powerCut) next.gameObject.SetActive(true); }, true, 3, 2, 4);
     }
     void Hint() {
         var wrong = L.parts.Where(i => !Correct(i)).ToArray();
@@ -158,6 +211,7 @@ public class GameManager : MonoBehaviour {
 
     // Oyuncuya o anda ne yapacağını söyler.
     string NextStep() {
+        if (moving) return "Veriyi izle.";
         if (next.gameObject.activeSelf) return "İleri'ye bas.";
         if (L.kind == LevelKind.Save) {
             int ssd = L.parts.First(i => content.parts[i].zone == Zone.Depolama);
@@ -171,7 +225,10 @@ public class GameManager : MonoBehaviour {
     }
 
     void LateUpdate() {
-        if (level < 0 || asking || !run.gameObject.activeSelf) return;
+        bool playing = level >= 0 && run.gameObject.activeSelf;
+        ramMark.gameObject.SetActive(playing && !moving && ramText != null);
+        diskMark.gameObject.SetActive(playing && !moving && diskText != null);
+        if (!playing || asking) return;
         header.text = $"{L.title}: {L.task}\n<color=yellow>ŞİMDİ: {NextStep()}</color>\nAkış: Giriş → İşlemci ↔ RAM → Çıkış   |   RAM ↔ Depolama";
     }
 
